@@ -1,6 +1,8 @@
-out
-dist
-node_modules
-extension.js
+node_modules/
+dist/
+out/
+*.vsix
 .vscode-test/
 .vscode-test-web/
+.DS_Store
+*.browse.VC.db

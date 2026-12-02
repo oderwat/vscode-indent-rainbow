@@ -1,16 +1,15 @@
 {
-	"compilerOptions": {
-			"module": "commonjs",
-			"target": "es6",
-			"outDir": "out",
-			"lib": [
-					"es6"
-			],
-			"sourceMap": true,
-			"rootDir": "."
-	},
-	"exclude": [
-			"node_modules",
-			".vscode-test"
-	]
+  // type-check only, esbuild bundles
+  "compilerOptions": {
+    "module": "node16",
+    "moduleResolution": "node16",
+    "target": "es2019",
+    "lib": ["es2019"],
+    "types": ["node", "mocha"],
+    "strict": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["src"]
 }

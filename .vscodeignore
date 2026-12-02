@@ -1,8 +1,8 @@
-.vscode/**
-typings/**
-**/*.ts
-**/*.map
-tests/**
-.gitignore
-tsconfig.json
-vsc-extension-quickstart.md
+# only ship what is needed
+**
+!package.json
+!README.md
+!LICENSE.txt
+!assets/icon.png
+!dist/extension.js
+!dist/web/extension.js

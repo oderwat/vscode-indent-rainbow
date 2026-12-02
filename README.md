@@ -33,6 +33,9 @@ Although you can use it as it is, there is the possibility to configure some asp
 
   // The delay in ms until the editor gets updated.
   "indentRainbow.updateDelay": 100 // 10 makes it super fast but may cost more resources
+
+  // Do not color files with more lines than this (null = no limit, the default).
+  "indentRainbow.maxLinesInFile": 10000
 ```
 
 *Notice: Defining both `includedLanguages` and `excludedLanguages` does not make much sense. Use one of both!*
@@ -72,7 +75,10 @@ There is a (new) alternate mode that uses lines (with a customizable width) inst
     "rgba(255,255,64,0.3)",
     "rgba(127,255,127,0.3)",
     "rgba(255,127,255,0.3)",
-    "rgba(79,236,236,0.3)"]
+    "rgba(79,236,236,0.3)"
+  ],
+  // hide VS Code's own indent guides, they would be drawn on top of ours
+  "editor.guides.indentation": false
 ```
 
 > For this addition, a big thank you goes to Christian Hoock [wk1](https://github.com/wk1). He also added the editor window reload on config changes.
@@ -104,11 +110,19 @@ If error color is disabled, indent colors will be rendered until the length of r
   "indentRainbow.colorOnWhiteSpaceOnly": true // false is the default
 ```
 
-Build with:
+## Development
+
+The toolchain is managed with [mise](https://mise.jdx.dev). It pins the Node.js version for this repository and provides all tasks:
 
 ```
-npm install
-npm run vscode:prepublish
+mise install          # installs the pinned Node.js
+mise run build        # bundles the extension into dist/ (desktop + web)
+mise run watch        # rebuilds on every change
+mise run check        # type-check + lint
+mise run test         # integration tests in a downloaded VS Code
+mise run test-web     # try the web version in a browser
+mise run package      # creates the .vsix (does not publish)
+mise tasks            # lists all tasks
 ```
 
-Running `npm run compile` makes the compiler recompile on file change.
+To try your changes, open this folder in VS Code and press F5 ("Run Extension"). Alternatively install the packaged file with `code --install-extension indent-rainbow-<version>.vsix`.

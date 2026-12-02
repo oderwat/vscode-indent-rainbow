@@ -2,6 +2,18 @@
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
 
+// always add g, the exec loop only ends with global regexes (#210)
+export function parseIgnorePattern(ignorePattern: string): RegExp {
+  const regParts = ignorePattern.match(/^\/(.*?)\/([gim]*)$/);
+  if (regParts) {
+    // the parsed pattern had delimiters and modifiers. handle them.
+    const flags = regParts[2].includes('g') ? regParts[2] : regParts[2] + 'g';
+    return new RegExp(regParts[1], flags);
+  }
+  // we got pattern string without delimiters
+  return new RegExp(ignorePattern, 'g');
+}
+
 // this method is called when vs code is activated
 export function activate(context: vscode.ExtensionContext) {
 
@@ -58,15 +70,7 @@ export function activate(context: vscode.ExtensionContext) {
   // loop through ignore regex strings and convert to valid RegEx's.
   ignoreLinePatterns.forEach((ignorePattern,index) => {
     if (typeof ignorePattern === 'string') {
-      //parse the string for a regex
-      var regParts = ignorePattern.match(/^\/(.*?)\/([gim]*)$/);
-      if (regParts) {
-        // the parsed pattern had delimiters and modifiers. handle them.
-        ignoreLinePatterns[index] = new RegExp(regParts[1], regParts[2]);
-      } else {
-        // we got pattern string without delimiters
-        ignoreLinePatterns[index] = new RegExp(ignorePattern);
-      }
+      ignoreLinePatterns[index] = parseIgnorePattern(ignorePattern);
     }
   });
 
@@ -98,10 +102,6 @@ export function activate(context: vscode.ExtensionContext) {
       triggerUpdateDecorations();
     }
   }, null, context.subscriptions);
-
-  function isEmptyObject(obj) {
-      return Object.getOwnPropertyNames(obj).length === 0;
-  }
 
   function indentConfig() {
     var skiplang = vscode.workspace.getConfiguration('indentRainbow')['ignoreErrorLanguages'] || [];
@@ -158,8 +158,24 @@ export function activate(context: vscode.ExtensionContext) {
     timeout = setTimeout(updateDecorations, updateDelay);
   }
 
+  function clearAllDecorations() {
+    for (let decorationType of decorationTypes) {
+      activeEditor.setDecorations(decorationType, []);
+    }
+    activeEditor.setDecorations(error_decoration_type, []);
+    if (tabmix_decoration_type) {
+      activeEditor.setDecorations(tabmix_decoration_type, []);
+    }
+  }
+
   function updateDecorations() {
     if (!activeEditor) {
+      return;
+    }
+    // skip large files (null = no limit)
+    const maxLinesInFile = vscode.workspace.getConfiguration('indentRainbow')['maxLinesInFile'];
+    if (typeof maxLinesInFile === 'number' && activeEditor.document.lineCount > maxLinesInFile) {
+      clearAllDecorations();
       return;
     }
     var regEx = /^[\t ]+/gm;
@@ -188,7 +204,11 @@ export function activate(context: vscode.ExtensionContext) {
        * stores the line positions of those lines in the ignoreLines array.
        */
       ignoreLinePatterns.forEach(ignorePattern => {
-        while (ignore = ignorePattern.exec(text)) {
+        while ((ignore = ignorePattern.exec(text)) !== null) {
+          // empty match, move on
+          if (ignore[0].length === 0) {
+            ignorePattern.lastIndex++;
+          }
           const pos = activeEditor.document.positionAt(ignore.index);
           const line = activeEditor.document.lineAt(pos).lineNumber;
           ignoreLines.push(line);
@@ -196,10 +216,9 @@ export function activate(context: vscode.ExtensionContext) {
       });
     }
 
-    var re = new RegExp("\t","g");
-    let defaultIndentCharRegExp = null;
+    var re = /\t/g;
 
-    while (match = regEx.exec(text)) {
+    while ((match = regEx.exec(text)) !== null) {
       const pos = activeEditor.document.positionAt(match.index);
       const line = activeEditor.document.lineAt(pos).lineNumber;
       let skip = skipAllErrors || ignoreLines.indexOf(line) !== -1; // true if the lineNumber is in ignoreLines.
@@ -223,7 +242,6 @@ export function activate(context: vscode.ExtensionContext) {
         var o = 0;
         var n = 0;
         while(n < l) {
-          const s = n;
           var startPos = activeEditor.document.positionAt(match.index + n);
           if(m[n] === "\t") {
             n++;
@@ -265,7 +283,9 @@ export function activate(context: vscode.ExtensionContext) {
       activeEditor.setDecorations(decorationType, decorators[index]);
     });
     activeEditor.setDecorations(error_decoration_type, error_decorator);
-    tabmix_decoration_type && activeEditor.setDecorations(tabmix_decoration_type, tabmix_decorator);
+    if (tabmix_decoration_type) {
+      activeEditor.setDecorations(tabmix_decoration_type, tabmix_decorator);
+    }
     clearMe = true;
   }
   /**
@@ -275,7 +295,22 @@ export function activate(context: vscode.ExtensionContext) {
   */
   vscode.workspace.onDidChangeConfiguration(configChangeEvent => {
 
-    if (configChangeEvent.affectsConfiguration('indentRainbow')) {
+    if (configChangeEvent.affectsConfiguration('indentRainbow.maxLinesInFile')) {
+      // no reload needed
+      if (activeEditor && checkLanguage()) {
+        triggerUpdateDecorations();
+      }
+    }
+
+    const reloadSettings = [
+      'includedLanguages', 'excludedLanguages', 'ignoreErrorLanguages', 'updateDelay',
+      'errorColor', 'tabmixColor', 'ignoreLinePatterns', 'colors', 'colorOnWhiteSpaceOnly',
+      'indicatorStyle', 'lightIndicatorStyleLineWidth',
+    ];
+    const needsReload = reloadSettings
+      .some(key => configChangeEvent.affectsConfiguration(`indentRainbow.${key}`));
+
+    if (needsReload) {
       const actions = ['Reload now', 'Later'];
 
       vscode.window

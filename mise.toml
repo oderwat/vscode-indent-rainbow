@@ -1,0 +1,56 @@
+[tools]
+node = "24"
+
+[tasks.install]
+description = "npm ci"
+run = "npm ci"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+
+[tasks.build]
+description = "Build dist/"
+depends = ["install"]
+run = "node esbuild.mjs"
+
+[tasks.watch]
+description = "Build on change"
+depends = ["install"]
+run = "node esbuild.mjs --watch"
+
+[tasks.typecheck]
+description = "Type-check"
+depends = ["install"]
+run = "npx tsc --noEmit -p ."
+
+[tasks.lint]
+description = "Run ESLint"
+depends = ["install"]
+run = "npx eslint src"
+
+[tasks.check]
+description = "Type-check and lint"
+depends = ["typecheck", "lint"]
+
+[tasks.test]
+description = "Run tests"
+depends = ["install"]
+run = "npm test"
+
+[tasks.test-web]
+description = "Try the web version in a browser"
+depends = ["build"]
+run = "npx vscode-test-web --browserType=chromium --extensionDevelopmentPath=. tests"
+
+[tasks.package]
+description = "Build the .vsix"
+depends = ["check"]
+run = "npx vsce package --no-dependencies"
+
+[tasks.ls-package]
+description = "List .vsix contents"
+run = "npx vsce ls --no-dependencies"
+
+[tasks.publish]
+description = "Publish to the Marketplace"
+depends = ["package"]
+run = "npx vsce publish --no-dependencies --packagePath indent-rainbow-$(node -p \"require('./package.json').version\").vsix"
