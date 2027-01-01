@@ -14,6 +14,18 @@ export function parseIgnorePattern(ignorePattern: string): RegExp {
   return new RegExp(ignorePattern, 'g');
 }
 
+export function matchingLines(text: string, patterns: RegExp[], lineAt: (offset: number) => number): Set<number> {
+  const lines = new Set<number>();
+  for (const pattern of patterns) {
+    let match: RegExpExecArray;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match[0].length === 0) pattern.lastIndex++;
+      lines.add(lineAt(match.index));
+    }
+  }
+  return lines;
+}
+
 // this method is called when vs code is activated
 export function activate(context: vscode.ExtensionContext) {
 
@@ -40,6 +52,7 @@ export function activate(context: vscode.ExtensionContext) {
   }) : null;
 
   const ignoreLinePatterns = vscode.workspace.getConfiguration('indentRainbow')['ignoreLinePatterns'] || [];
+  const markLinePatterns = (vscode.workspace.getConfiguration('indentRainbow')['markLinePatterns'] || []).map(parseIgnorePattern);
   const colorOnWhiteSpaceOnly = vscode.workspace.getConfiguration('indentRainbow')['colorOnWhiteSpaceOnly'] || false;
   const indicatorStyle = vscode.workspace.getConfiguration('indentRainbow')['indicatorStyle'] || 'classic';
   const lightIndicatorStyleLineWidth = vscode.workspace.getConfiguration('indentRainbow')['lightIndicatorStyleLineWidth'] || 1;
@@ -186,7 +199,9 @@ export function activate(context: vscode.ExtensionContext) {
       tabSize=+tabSizeRaw
     }
     var tabs = " ".repeat(tabSize);
-    const ignoreLines = [];
+    const lineAt = (offset: number) => activeEditor.document.positionAt(offset).line;
+    const ignoreLines = skipAllErrors ? new Set<number>() : matchingLines(text, ignoreLinePatterns, lineAt);
+    const markLines = skipAllErrors ? new Set<number>() : matchingLines(text, markLinePatterns, lineAt);
     let error_decorator: vscode.DecorationOptions[] = [];
     let tabmix_decorator: vscode.DecorationOptions[] = tabmix_decoration_type ? []: null;
     let decorators = [];
@@ -196,32 +211,12 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     var match;
-    var ignore;
-
-    if(!skipAllErrors) {
-      /**
-       * Checks text against ignore regex patterns from config(or default).
-       * stores the line positions of those lines in the ignoreLines array.
-       */
-      ignoreLinePatterns.forEach(ignorePattern => {
-        while ((ignore = ignorePattern.exec(text)) !== null) {
-          // empty match, move on
-          if (ignore[0].length === 0) {
-            ignorePattern.lastIndex++;
-          }
-          const pos = activeEditor.document.positionAt(ignore.index);
-          const line = activeEditor.document.lineAt(pos).lineNumber;
-          ignoreLines.push(line);
-        }
-      });
-    }
-
     var re = /\t/g;
 
     while ((match = regEx.exec(text)) !== null) {
       const pos = activeEditor.document.positionAt(match.index);
       const line = activeEditor.document.lineAt(pos).lineNumber;
-      let skip = skipAllErrors || ignoreLines.indexOf(line) !== -1; // true if the lineNumber is in ignoreLines.
+      let skip = skipAllErrors || ignoreLines.has(line);
      var thematch = match[0];
       var ma = (match[0].replace(re, tabs)).length;
       /**
@@ -231,7 +226,7 @@ export function activate(context: vscode.ExtensionContext) {
        * Checks for lines being ignored in ignoreLines array ( `skip` Boolran)
        * before considering the line an error.
        */
-      if(!skip && ma % tabSize !== 0) {
+      if (!skip && (ma % tabSize !== 0 || markLines.has(line))) {
         var startPos = activeEditor.document.positionAt(match.index);
         var endPos = activeEditor.document.positionAt(match.index + match[0].length);
         var decoration = { range: new vscode.Range(startPos, endPos), hoverMessage: null };
@@ -304,7 +299,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     const reloadSettings = [
       'includedLanguages', 'excludedLanguages', 'ignoreErrorLanguages', 'updateDelay',
-      'errorColor', 'tabmixColor', 'ignoreLinePatterns', 'colors', 'colorOnWhiteSpaceOnly',
+      'errorColor', 'tabmixColor', 'ignoreLinePatterns', 'markLinePatterns', 'colors', 'colorOnWhiteSpaceOnly',
       'indicatorStyle', 'lightIndicatorStyleLineWidth',
     ];
     const needsReload = reloadSettings

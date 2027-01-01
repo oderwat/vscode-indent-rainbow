@@ -95,6 +95,17 @@ Skip error highlighting for RegEx patterns. For example, you may want to turn of
   ]
 ```
 
+Use `indentRainbow.markLinePatterns` to flag indented lines even when the
+indent is a multiple of the tab size. For example, flag a pipe immediately
+after one or more groups of four spaces:
+
+```json
+"indentRainbow.markLinePatterns": ["/^(    )+\\|/gm"]
+```
+
+Ignored lines and languages still take precedence. Lines without indentation
+have no whitespace to highlight.
+
 Skip error highlighting for some or all languages. For example, you may want to turn off the indent errors for `markdown` and `haskell` (which is the default)
 
 ```js

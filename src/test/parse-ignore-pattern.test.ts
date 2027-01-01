@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { parseIgnorePattern } from '../extension';
+import { matchingLines, parseIgnorePattern } from '../extension';
 
 suite('parseIgnorePattern', () => {
   test('keeps delimited patterns with g flag as they are', () => {
@@ -29,5 +29,21 @@ suite('parseIgnorePattern', () => {
       assert.ok(count < 10, 'exec loop did not terminate');
     }
     assert.strictEqual(count, 2);
+  });
+});
+
+suite('matchingLines', () => {
+  const text = '    | first\n  | second\n    | third';
+  const lineAt = (offset: number) => text.slice(0, offset).split('\n').length - 1;
+
+  test('marks pipes at whole indent levels and deduplicates matches', () => {
+    const patterns = ['/^(    )+\\|/m', 'third'].map(parseIgnorePattern);
+    assert.deepStrictEqual([...matchingLines(text, patterns, lineAt)], [0, 2]);
+  });
+
+  test('advances over empty matches and can reuse patterns', () => {
+    const patterns = [parseIgnorePattern('/^/m')];
+    assert.strictEqual(matchingLines(text, patterns, lineAt).size, 3);
+    assert.strictEqual(matchingLines(text, patterns, lineAt).size, 3);
   });
 });
