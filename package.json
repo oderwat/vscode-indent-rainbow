@@ -80,6 +80,12 @@
                     ],
                     "description": "Skip error highlighting for RegEx patterns. Defaults to c/cpp decorated block and full line comments."
                 },
+                "indentRainbow.markLinePatterns": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "default": [],
+                    "description": "Highlight indentation on matching lines as an error even when its width is correct. Ignored lines and languages take precedence."
+                },
                 "indentRainbow.colors": {
                     "type": "array",
                     "default": [
